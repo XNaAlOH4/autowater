@@ -1,4 +1,8 @@
 .include "address.s"
+.include "servo.s"
+.include "delay.s"
+.include "err.s"
+.include "sense.s"
 
 .syntax unified
 .cpu cortex-m3
@@ -11,30 +15,41 @@
 .section .isr_vector,"a",%progbits
 .word _estack
 .word reset + 1
-.rept 37
-.word err + 1
+.word NMI + 1
+.word HardFault + 1
+.word MemManage + 1
+.word BusFault + 1
+.word UsageFault + 1
+.rept 32
+.word err2 + 1
 .endr
 .word EXTI9_5IRQHandler + 1
+.rept 5
+.word err2 + 1
+.endr
+.word TIM3 + 1
+.rept 5
+.word err2 + 1
+.endr
 
 .section .text
 .thumb_func
-err:
-	ldr r0, =GPIOC_ODR
-	ldr r1, [r0]
-	bic r1, r1, #(1<<13)
-	str r1, [r0]
-	bx lr
 
 EXTI9_5IRQHandler:
+	push {lr}
+
 	ldr r0, =EXTI_PR
 	mov r1, #(1<<9)
 	str r1,[r0] @Clear Pending
 
 	ldr r0, =GPIOC_ODR
 	ldr r1, [r0]
-	eor r1, r1, #(1<<13)
+	orr r1, r1, #(1<<13)
 	str r1, [r0]
 
+	bl check1
+
+	pop {pc}
 	bx lr
 reset:
 	@ Initialise stack pointer already done by hardware on reset
@@ -43,9 +58,11 @@ reset:
 	@ Reset and Clock Controller(RCC) Advanced Peripheral Bus(APB)2 (Peripheral Clock Enable Register)ENR
 	ldr r0, =RCC_APB2ENR
 	ldr r1, [r0]
-	orr r1, r1, #(3<<3) @ enable IOPC EN (bit 4) & IOPB EN (bit 3)
-	orr r1, r1, 1 @AFIOEN
+	orr r1, r1, #(7<<2) @ enable IOPC EN (bit 4) & IOPB EN (bit 3) & IOPA EN (bit 2)
+	orr r1, r1, 1
 	str r1,[r0]
+
+	bl setup_sense
 
 	ldr r0, =AFIO_EXTICR3
 	ldr r1, [r0]
@@ -100,7 +117,9 @@ reset:
 	str r1, [r0]
 
 	ldr r0, =NVIC_ISER0
-        mov r1, #(1 << 23)      @ EXTI9_5 IRQ
+        @mov r1, #(1 << 23)      @ EXTI9_5 IRQ
+	@orr r1, r1, #(1 << 28)
+	orr r1, r1, #(1 << 29)
         str r1, [r0]
 
 	ldr r0, =GPIOC_ODR
@@ -109,14 +128,81 @@ reset:
 	str r1, [r0]
 
 	@ Enable sleep on exit bit
-	ldr r0, =SYS_CTRL
+	@ldr r0, =SYS_CTRL
+	@ldr r1, [r0]
+	@orr r1, 0x2
+	@str r1, [r0]
+
+	@ Enable HSE
+	ldr r0, =RCC_CR
 	ldr r1, [r0]
-	orr r1, 0x2
+	orr r1, r1, #(1<<16) @ enable HSE
 	str r1, [r0]
 
+waitHSE:
+	ldr r1, [r0]
+	tst r1, #(1<<17)
+	beq waitHSE
+
+	@ Set all clock config
+	ldr r0, =RCC_CFGR
+	ldr r1, [r0]
+	bic r1, r1, #(0xf<<18) @ clear PLLMUL
+	orr r1, r1, #(7<<18) @ PLLMUL x9, so SYSCLK is now 72MHz
+	orr r1, r1, #(1<<16) @ PLLSRC set to HSE
+	bic r1, r1, #(1<<17) @ PLLXTPRE don't divide HSE by 2
+	bic r1, r1, #(7<<8)  @ Clear APB1
+	orr r1, r1, #(4<<8 ) @ APB1 /2 to limit PCLK1 to 36MHz
+	bic r1, r1, #(1<<7 ) @ AHB /1
+	bic r1, r1, #(1<<13) @ APB2 /1
+	bic r1, r1, #(3<<14) @ Clear ADCPre
+	orr r1, r1, #(2<<14) @ ADC /6 = 12MHz
+	bic r1, r1, #(1<<22) @ USBPRE is divided
+	str r1, [r0]
+
+	ldr r0, =FLASH_ACR
+	ldr r1, [r0]
+	bic r1, r1, #(7<<0)
+	orr r1, r1, #(2<<0)
+	orr r1, r1, #(1<<4)
+	str r1, [r0]
+
+	@ Enable PLL
+	ldr r0, =RCC_CR
+	ldr r1, [r0]
+	orr r1, r1, #(1<<24) @ enable PLL
+	str r1, [r0]
+
+waitPLL:
+	ldr r1, [r0]
+	tst r1, #(1<<25)
+	beq waitPLL
+
+	@ Set all clock config
+	ldr r0, =RCC_CFGR
+	ldr r1, [r0]
+	bic r1, r1, #(3<<0 ) @ clear SW
+	orr r1, r1, #(2<<0 ) @ SW set to use PLL
+	str r1, [r0]
+waitSW:
+	ldr r1, [r0]
+	and r2, r1, #(3<<2)
+	cmp r2, #(2<<2)
+	bne waitSW
 
 	@ Start the sleep mode
-	wfi
-	cpsie i
+	@wfi
+	@cpsie i
+
+	bl check1
+
 loop:
+	b loop
+	ldr r0, =TIM3_CR1
+	ldr r1, [r0]
+	tst r1, #1
+	bne loop
+
+	bl check1
+
 	b loop
