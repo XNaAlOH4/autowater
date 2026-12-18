@@ -54,18 +54,49 @@ setup_servo:
 	orr r1, r1, #2
 	str r1, [r0]
 
-attach:
 	ldr r0, =TIM2_CR1
 	ldr r1, [r0]
 	orr r1, r1, #1
 	str r1, [r0]
+
+	bx lr
+
+@ takes in which channel to attach in r2
+attach:
+	mov r1, #1
+	dec r2
+	lsl r2, r2, #2
+	lsl r2, r1, r2
+	@ if r2 == 1, r2 = 0x1 *  1 or 1 << 0
+	@ if r2 == 2, r2 = 0x1 * 16 or 1 << 4
+	@ if r2 == 3, r2 = 0x1 * 16 or 1 << 8
+	@ if r2 == 4, r2 = 0x1 * 16 or 1 << 12
+
+	ldr r0, =TIM2_CCER
+	ldr r1, [r0]
+	orr r1, r1, r2
+	str r1, [r0]
+
+	bx lr
 
 detach:
-	ldr r0, =TIM2_CR1
+	mov r1, #1
+	dec r2
+	lsl r2, r2, #2
+	lsl r2, r1, r2
+	@ if r2 == 1, r2 = 0x1 *  1 or 1 << 0
+	@ if r2 == 2, r2 = 0x1 * 16 or 1 << 4
+	@ if r2 == 3, r2 = 0x1 * 16 or 1 << 8
+	@ if r2 == 4, r2 = 0x1 * 16 or 1 << 12
+
+	ldr r0, =TIM2_CCER
 	ldr r1, [r0]
-	orr r1, r1, #1
+	bic r1, r1, r2
 	str r1, [r0]
 
+	bx lr
+
 write:
+	@ each servo is controlled using TIMx_CCRx
 
 read:
