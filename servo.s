@@ -62,6 +62,9 @@ setup_servo:
 	bx lr
 
 @ takes in which channel to attach in r2
+@ Attach and detach are only off by 1 instruction
+@ So use r3 to tell whether it is attaching or detaching r3=1 attach, r3=0 detach
+
 attach:
 	mov r1, #1
 	dec r2
@@ -74,24 +77,9 @@ attach:
 
 	ldr r0, =TIM2_CCER
 	ldr r1, [r0]
-	orr r1, r1, r2
-	str r1, [r0]
-
-	bx lr
-
-detach:
-	mov r1, #1
-	dec r2
-	lsl r2, r2, #2
-	lsl r2, r1, r2
-	@ if r2 == 1, r2 = 0x1 *  1 or 1 << 0
-	@ if r2 == 2, r2 = 0x1 * 16 or 1 << 4
-	@ if r2 == 3, r2 = 0x1 * 16 or 1 << 8
-	@ if r2 == 4, r2 = 0x1 * 16 or 1 << 12
-
-	ldr r0, =TIM2_CCER
-	ldr r1, [r0]
-	bic r1, r1, r2
+	tst r3, #1
+	orrne r1, r1, r2
+	biceq r1, r1, r2
 	str r1, [r0]
 
 	bx lr
