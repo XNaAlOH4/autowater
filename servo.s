@@ -66,6 +66,11 @@ setup_servo:
 @ So use r3 to tell whether it is attaching or detaching r3=1 attach, r3=0 detach
 
 attach:
+	mov r3, #1
+	b att_detach
+detach:
+	mov r3, #0
+att_detach:
 	mov r1, #1
 	dec r2
 	lsl r2, r2, #2
@@ -84,7 +89,12 @@ attach:
 
 	bx lr
 
+@ take in channel from r2
 write:
 	@ each servo is controlled using TIMx_CCRx
+	mov r1, #4
+	lsl r2, r1, r2
+	ldr r0, =TIM2_ARR
+	add r0, r0, r2
 
-read:
+	mov r1, #1000 @0 degrees
