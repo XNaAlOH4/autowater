@@ -42,11 +42,6 @@ EXTI9_5IRQHandler:
 	mov r1, #(1<<9)
 	str r1,[r0] @Clear Pending
 
-	ldr r0, =GPIOC_ODR
-	ldr r1, [r0]
-	orr r1, r1, #(1<<13)
-	str r1, [r0]
-
 	bl check1
 
 	pop {pc}
@@ -61,8 +56,6 @@ reset:
 	orr r1, r1, #(7<<2) @ enable IOPC EN (bit 4) & IOPB EN (bit 3) & IOPA EN (bit 2)
 	orr r1, r1, 1
 	str r1,[r0]
-
-	bl setup_sense
 
 	ldr r0, =AFIO_EXTICR3
 	ldr r1, [r0]
@@ -190,19 +183,30 @@ waitSW:
 	cmp r2, #(2<<2)
 	bne waitSW
 
-	@ Start the sleep mode
-	@wfi
-	@cpsie i
+	bl setup_sense
+	bl setup_servo
 
-	bl check1
+	ldr r0, =0x20000000
+	mov r1, #0
+	str r1, [r0, #0x0]
+	str r1, [r0, #0x4]
+	str r1, [r0, #0x8]
+	str r1, [r0, #0xc]
+	str r1, [r0, #0x10]
+
+	mov r4, #5
+
+	@bl check1
+
+	@ Enable sleep on exit bit
+	ldr r0, =SYS_CTRL
+	ldr r1, [r0]
+	orr r1, 0x2
+	str r1, [r0]
+
+	@ Start the sleep mode
+	wfi
+	cpsie i
 
 loop:
-	b loop
-	ldr r0, =TIM3_CR1
-	ldr r1, [r0]
-	tst r1, #1
-	bne loop
-
-	bl check1
-
 	b loop
