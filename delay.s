@@ -30,6 +30,11 @@ delay_200us:
 
 	b delay_setup
 
+delay_400ms:
+	ldr r1, =3600000-1
+
+	b delay_setup
+
 delay_200ms:
 	ldr r1, =1800000-1
 
