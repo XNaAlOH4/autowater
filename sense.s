@@ -42,7 +42,8 @@ setup_sense:
 
 	ldr r0, =GPIOB_CRL
 	ldr r1, [r0]
-	orr r1, r1, #(0x44)
+	bic r1, r1, #(0xff)
+	@orr r1, r1, #(0x44)
 	str r1, [r0]
 
 	ldr r0, =TIM3_PSC
@@ -58,11 +59,8 @@ setup_sense:
 	str r1, [r0]
 
 	ldr r0, =TIM3_CCMR2
-	mov r1, #0x0101
-	str r1, [r0]
-
-	ldr r0, =TIM3_CCER
-	mov r1, #0x3333
+	mov r1, #0
+	@mov r1, #0x0101
 	str r1, [r0]
 
 	@ Slave/Master mode is decided here
@@ -89,9 +87,7 @@ setup_sense:
 
 	ldr r0, =TIM3_DIER
 	ldr r1, [r0]
-	bic r1,r1,#0x1e
-	@orr r1, r1, #0x1e
-	orr r1, r1, #0x2
+	orr r1, r1, #0x6
 	str r1, [r0]
 
 	@ set 4 to rising edge start count and 4 to falling edge get count
@@ -111,9 +107,14 @@ check1:
 	ldr r0, =TIM3_CNT
 	str r1, [r0]
 
+	ldr r0, =TIM3_CCER
+	mov r1, #0x3
+	str r1, [r0]
+
 	ldr r0, =GPIOA_ODR
 	ldr r1, [r0]
-	bic r1, r1, #(0x3 << 6)
+	bic r1, r1, #(1 << 6)
+	str r1, [r0]
 
 	@ First set PA6 HIGH
 	ldr r0, =GPIOA_CRL
@@ -122,18 +123,16 @@ check1:
 	orr r1, r1, #(0x2 << 24)
 	str r1, [r0]
 
-	ldr r2, =GPIOA_BSRR
+	ldr r0, =GPIOA_BSRR
 	mov r1, #(0x40)
-	str r1, [r2]
+	str r1, [r0]
 
 	bl delay_200ms
 
 	@ Turn on the MOSFET and start measuring
 	ldr r0, =TIM3_CR1
-	mov r1, MOSFET_PIN
-	mov r3, #1
-	str r3, [r0]
-	@str r1, [r2]
+	mov r1, #1
+	str r1, [r0]
 
 	ldr r0, =GPIOA_CRL
 	ldr r1, [r0]
@@ -146,10 +145,139 @@ check1:
 	bx lr
 
 check2:
+	push {lr}
+	mov r1, #0
+	ldr r0, =TIM3_SR
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	ldr r0, =TIM3_CCER
+	mov r1, #0x30
+	str r1, [r0]
+
+	ldr r0, =GPIOA_ODR
+	ldr r1, [r0]
+	bic r1, r1, #(1 << 7)
+	str r1, [r0]
+
+	@ First set PA7 HIGH
+	ldr r0, =GPIOA_CRL
+	ldr r1, [r0]
+	bic r1, r1, #(0xf << 28)
+	orr r1, r1, #(0x2 << 28)
+	str r1, [r0]
+
+	ldr r0, =GPIOA_BSRR
+	mov r1, #(0x80)
+	str r1, [r0]
+
+	bl delay_200ms
+
+	@ Turn on the MOSFET and start measuring
+	ldr r0, =TIM3_CR1
+	mov r1, #1
+	str r1, [r0]
+
+	ldr r0, =GPIOA_CRL
+	ldr r1, [r0]
+	@ Set it back to floating input
+	bic r1, r1, #(0xf << 28)
+	orr r1, r1, #(0x4 << 28)
+	str r1, [r0]
+
+	pop {pc}
+	bx lr
 
 check3:
+	push {lr}
+	mov r1, #0
+	ldr r0, =TIM3_SR
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	ldr r0, =TIM3_CCER
+	mov r1, #0x300
+	str r1, [r0]
+
+	ldr r0, =GPIOB_ODR
+	ldr r1, [r0]
+	bic r1, r1, #2
+	str r1, [r0]
+
+	@ First set PB0 HIGH
+	ldr r0, =GPIOB_CRL
+	ldr r1, [r0]
+	bic r1, r1, #(0xf << 4)
+	orr r1, r1, #(0x2 << 4)
+	str r1, [r0]
+
+	ldr r2, =GPIOB_BSRR
+	mov r1, #2
+	str r1, [r2]
+
+	bl delay_200ms
+
+	@ Turn on the MOSFET and start measuring
+	ldr r0, =TIM3_CR1
+	mov r1, #1
+	str r1, [r0]
+
+	ldr r0, =GPIOB_CRL
+	ldr r1, [r0]
+	@ Set it back to floating input
+	bic r1, r1, #(0xf << 4)
+	orr r1, r1, #(0x4 << 4)
+	str r1, [r0]
+
+	pop {pc}
+	bx lr
 
 check4:
+	push {lr}
+	mov r1, #0
+	ldr r0, =TIM3_SR
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	ldr r0, =TIM3_CCER
+	mov r1, #0x3000
+	str r1, [r0]
+
+	ldr r0, =GPIOB_ODR
+	ldr r1, [r0]
+	bic r1, r1, #1
+	str r1, [r0]
+
+	@ First set PB0 HIGH
+	ldr r0, =GPIOB_CRL
+	ldr r1, [r0]
+	bic r1, r1, #0xf
+	orr r1, r1, #0x2
+	str r1, [r0]
+
+	ldr r2, =GPIOB_BSRR
+	mov r1, #1
+	str r1, [r2]
+
+	bl delay_200ms
+
+	@ Turn on the MOSFET and start measuring
+	ldr r0, =TIM3_CR1
+	mov r1, #1
+	str r1, [r0]
+
+	ldr r0, =GPIOB_CRL
+	ldr r1, [r0]
+	@ Set it back to floating input
+	bic r1, r1, #0xf
+	orr r1, r1, #0x4
+	str r1, [r0]
+
+	pop {pc}
+	bx lr
 
 @ Timer3 global interrupt
 TIM3:	
@@ -168,8 +296,19 @@ TIM3:
 	tst r1, #0x10
 	bne TIM3_CH4
 
-	mov r2, #10
-	bl blinkn
+	cmp r1, #0
+	bne TIM3_UNKNOWN
+	b TIM3_EXIT
+
+	@mov r2, #10
+	@bl blinkn
+
+TIM3_UNKNOWN:
+	ldr r0, =GPIOC_ODR
+	ldr r1, [r0]
+	bic r1, r1, #(1<<13)
+	str r1, [r0]
+	b TIM3_UNKNOWN
 
 	bx lr
 
@@ -177,11 +316,10 @@ TIM3_CH1:
 	ldr r2, =TIM3_CCR1
 	ldr r3, [r2]
 
-	ldr r4, =0x20000000
-	str r3, [r4]
-
-	mov r2, #2
-	bl blinkn
+	ldr r0, =0x20000000
+	ldr r1, [r0]
+	add r1, r1, r3
+	str r1, [r0]
 
 	mov r1, #0
 	ldr r0, =TIM3_CR1
@@ -189,6 +327,48 @@ TIM3_CH1:
 	ldr r0, =TIM3_CNT
 	str r1, [r0]
 
+	subs r4, r4, #1
+	beq TIM3_CH1_END
+
+	bl check1
+
+	b TIM3_EXIT
+
+TIM3_CH1_END:
+	ldr r0, =0x20000000
+	ldr r1, [r0]
+
+	udiv r1, r1, r2
+	ldr r3, =0xD15
+	cmp r1, r3
+	bgt TIM3_CH1_NO_WATER
+
+	mov r2, #1
+	mov r3, #160
+	bl write
+
+	bl attach
+
+	bl delay_1s
+	bl delay_1s
+
+	bl detach
+
+	mov r3, #90
+	bl write
+
+	bl attach
+
+	bl delay_200ms
+
+	bl detach
+
+
+TIM3_CH1_NO_WATER:
+	mov r4, #5
+	bl check2
+
+TIM3_EXIT:
 	pop {pc}
 	bx lr
 
@@ -196,30 +376,176 @@ TIM3_CH2:
 	ldr r2, =TIM3_CCR2
 	ldr r3, [r2]
 
-	mov r2, #4
-	bl blinkn
+	ldr r0, =0x20000004
+	ldr r1, [r0]
+	add r1, r1, r3
+	str r1, [r0]
+
+	mov r1, #0
+	ldr r0, =TIM3_CR1
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	subs r4, r4, #1
+	beq TIM3_CH2_END
+
+	bl check2
+
+	b TIM3_EXIT
+
+TIM3_CH2_END:
+
+	ldr r0, =0x20000004
+	ldr r1, [r0]
+
+	udiv r1, r1, r2
+	ldr r3, =0xBF0
+	cmp r1, r3
+	bgt TIM3_CH2_NO_WATER
+
+	mov r2, #2
+	mov r3, #160
+	bl write
+
+	bl attach
 
 	bl delay_1s
 
-	pop {pc}
-	bx lr
+	bl detach
+
+	mov r3, #90
+	bl write
+
+	bl attach
+
+	bl delay_400ms
+
+	bl detach
+
+
+TIM3_CH2_NO_WATER:
+
+	mov r4, #5
+	bl check3
+
+	b TIM3_EXIT
 
 TIM3_CH3:
 	ldr r2, =TIM3_CCR3
 	ldr r3, [r2]
 
-	mov r2, #6
-	bl blinkn
+	ldr r0, =0x20000008
+	ldr r1, [r0]
 
-	pop {pc}
-	bx lr
+	add r1, r1, r3
+	str r1, [r0]
+
+	mov r1, #0
+	ldr r0, =TIM3_CR1
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	subs r4, r4, #1
+	beq TIM3_CH3_END
+
+	bl check3
+
+	b TIM3_EXIT
+
+TIM3_CH3_END:
+	ldr r0, =0x20000008
+	ldr r1, [r0]
+
+	udiv r1, r1, r2
+	ldr r3, =0xD25
+	cmp r1, r3
+	bgt TIM3_CH3_NO_WATER
+
+	mov r2, #3
+	mov r3, #180
+	bl write
+
+	bl attach
+
+	bl delay_1s
+	bl delay_1s
+
+	bl detach
+
+	mov r3, #90
+	bl write
+
+	bl attach
+
+	bl delay_200ms
+
+	bl detach
+
+
+TIM3_CH3_NO_WATER:
+
+	mov r4, #5
+	bl check4
+
+	b TIM3_EXIT
 
 TIM3_CH4:
 	ldr r2, =TIM3_CCR4
 	ldr r3, [r2]
 
-	mov r2, #8
-	bl blinkn
+	ldr r0, =0x2000000c
+	ldr r1, [r0]
+	add r1, r1, r3
+	str r1, [r0]
 
-	pop {pc}
-	bx lr
+	mov r1, #0
+	ldr r0, =TIM3_CR1
+	str r1, [r0]
+	ldr r0, =TIM3_CNT
+	str r1, [r0]
+
+	subs r4, r4, #1
+	beq TIM3_CH4_END
+
+	bl check4
+
+	b TIM3_EXIT
+
+TIM3_CH4_END:
+	ldr r0, =0x2000000c
+	ldr r1, [r0]
+
+	udiv r1, r1, r2
+	ldr r3, =0xD15
+	cmp r1, r3
+	bgt TIM3_CH4_NO_WATER
+
+	mov r2, #4
+	mov r3, #180
+	bl write
+
+	bl attach
+
+	bl delay_400ms
+
+	bl detach
+
+	mov r3, #90
+	bl write
+
+	bl attach
+
+	bl delay_200ms
+
+	bl detach
+
+
+TIM3_CH4_NO_WATER:
+	@ For debugging
+	@ldr r0, =0x20000000
+	@mov r1, #1
+	@str r1, [r0, #0x10]
+
+	b TIM3_EXIT
