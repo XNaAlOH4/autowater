@@ -16,8 +16,10 @@ setup_servo:
 
 	ldr r0, =GPIOA_CRL
 	ldr r1, [r0]
-	bic r1, r1, #(0xffff)
-	orr r1, r1, #(0xaaaa)
+	bic r1, r1, #(0xff)
+	bic r1, r1, #(0xff00)
+	orr r1, r1, #(0xaa)
+	orr r1, r1, #(0xaa00)
 	str r1, [r0]
 
 	@ PWM mode
@@ -38,24 +40,22 @@ setup_servo:
 	mov r1, #19999
 	str r1, [r0]
 
-	@ preload enable, PWM mode 1
-	ldr r0, =TIM2_CCMR1
-	mov r1, #0x6868
-	str r1, [r0]
-
 	ldr r0, =TIM2_EGR
 	ldr r1, [r0]
 	orr r1, r1, #1
 	str r1, [r0]
 
-	ldr r0, =TIM2_CR1
-	ldr r1, [r0]
-	orr r1, r1, #(1 << 7)
-	orr r1, r1, #2
+	@ preload enable, PWM mode 1
+	ldr r0, =TIM2_CCMR1
+	mov r1, #0x6868
+	str r1, [r0]
+
+	ldr r0, =TIM2_CCMR2
 	str r1, [r0]
 
 	ldr r0, =TIM2_CR1
 	ldr r1, [r0]
+	orr r1, r1, #(1 << 7)
 	orr r1, r1, #1
 	str r1, [r0]
 
@@ -72,29 +72,40 @@ detach:
 	mov r3, #0
 att_detach:
 	mov r1, #1
-	dec r2
-	lsl r2, r2, #2
-	lsl r2, r1, r2
+	sub r4, r2, #1
+	lsl r4, r4, #2
+	lsl r4, r1, r4
 	@ if r2 == 1, r2 = 0x1 *  1 or 1 << 0
 	@ if r2 == 2, r2 = 0x1 * 16 or 1 << 4
-	@ if r2 == 3, r2 = 0x1 * 16 or 1 << 8
-	@ if r2 == 4, r2 = 0x1 * 16 or 1 << 12
+	@ if r2 == 3, r2 = 0x1 * 32 or 1 << 8
+	@ if r2 == 4, r2 = 0x1 * 64 or 1 << 12
 
 	ldr r0, =TIM2_CCER
 	ldr r1, [r0]
 	tst r3, #1
-	orrne r1, r1, r2
-	biceq r1, r1, r2
+	ite ne
+	orrne r1, r1, r4
+	biceq r1, r1, r4
 	str r1, [r0]
 
 	bx lr
 
 @ take in channel from r2
+@ take in angle in r3
 write:
 	@ each servo is controlled using TIMx_CCRx
-	mov r1, #4
-	lsl r2, r1, r2
-	ldr r0, =TIM2_ARR
-	add r0, r0, r2
+	mov r5, #180
+	mov r6, #1000
 
-	mov r1, #1000 @0 degrees
+	mov r1, #2
+	lsl r1, r2, r1
+	ldr r0, =TIM2_CCR1-4
+	add r0, r0, r1
+
+	@ convert r3 degrees into TIM duty cycle
+	mul r3, r3, r6
+	udiv r3, r3, r5
+	add r1, r3, r6
+	str r1, [r0]
+
+	bx lr
